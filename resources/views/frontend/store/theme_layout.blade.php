@@ -627,7 +627,6 @@
 	const STORE_WELCOME_URL = "{{ route('welcome') }}";
 	const STORE_FLASH_DEALS_URL = "{{ route('store.flash_deals.index') }}";
 	const STORE_TAB3EEN_CATALOG_URL = "{{ route('store.tab3een.catalog') }}";
-	const TAB3EEN_CATALOG_API_URL = @json(config('storefront.tab3een_catalog_api_url'));
 	const TAB3EEN_MSG = {
 		stock_exceeded: @json(__('storefront.catalog.stock_exceeded')),
 		out_of_stock: @json(__('storefront.catalog.out_of_stock')),
@@ -781,29 +780,21 @@
 			return tab3eenCatalogCache;
 		}
 
+		// Always use same-origin Laravel proxy to avoid browser CORS against servo.*.
 		try {
-			const res = await fetch(TAB3EEN_CATALOG_API_URL, {
-				headers: {
-					Accept: 'application/json',
-				},
-			});
-			if (!res.ok) {
-				throw new Error('catalog request failed');
-			}
-			const body = await res.json();
-			if (body.status !== 'success' || !Array.isArray(body.data)) {
-				throw new Error('invalid catalog response');
-			}
-			tab3eenCatalogCache = body.data;
-		} catch (e) {
 			const res = await fetch(STORE_TAB3EEN_CATALOG_URL, {
 				headers: {
 					Accept: 'application/json',
 				},
 				credentials: 'same-origin',
 			});
+			if (!res.ok) {
+				throw new Error('catalog proxy failed');
+			}
 			const body = await res.json();
 			tab3eenCatalogCache = Array.isArray(body.data) ? body.data : [];
+		} catch (e) {
+			tab3eenCatalogCache = [];
 		}
 
 		tab3eenCatalogFetchedAt = Date.now();

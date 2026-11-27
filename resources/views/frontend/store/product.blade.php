@@ -56,31 +56,20 @@ $hasInitialPrice = $initialHasPrice;
 @endphp
 <script>
 window.__SSR_STORE_PRODUCTS__ = window.__SSR_STORE_PRODUCTS__ || {};
-window.__SSR_STORE_PRODUCTS__[{
-	{
-		$productIdForCart
-	}
-}] = {
+window.__SSR_STORE_PRODUCTS__[@json($productIdForCart)] = {
 	name: @json($sfStr($product['name'] ?? '')),
 	brand: @json($sfStr($product['brand'] ?? '')),
 	category: @json($sfStr($product['category'] ?? '')),
 	sub_category: @json($sfStr($product['sub_category'] ?? '')),
 	unit: '',
-	price: {
-		{
-			$initialPriceForCart ?? 'null'
-		}
-	},
+	price: @json($initialPriceForCart),
 	has_price: @json($initialHasPrice),
-	old: @json(($initialOldPrice && $initialPriceForCart && $initialOldPrice > $initialPriceForCart) ?
-		$initialOldPrice : null),
+	old: @json(($initialOldPrice && $initialPriceForCart && $initialOldPrice > $initialPriceForCart)
+		? $initialOldPrice
+		: null),
 	img: @json($sfStr($product['image_url'] ?? '')),
 	reviews: 'متوفر',
-	variation_id: {
-		{
-			$initialVariationIdForCart
-		}
-	},
+	variation_id: @json($initialVariationIdForCart),
 	source: @json($isServoProduct ? 'servo' : null),
 	variations: @json($variations),
 };
