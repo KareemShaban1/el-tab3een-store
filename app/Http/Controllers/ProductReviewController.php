@@ -77,7 +77,7 @@ class ProductReviewController extends Controller
                 })
                 ->editColumn('product_name', function ($row) {
                     $name = $row->product_name ?: ('#'.$row->product_id);
-                    $url = route('store.products.show', $row->product_id);
+                    $url = \App\Utils\StorefrontUrlUtil::localProductUrl((string) $name, (int) $row->product_id);
 
                     return '<a href="'.e($url).'" target="_blank" rel="noopener">'.e($name).'</a>';
                 })

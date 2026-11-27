@@ -198,15 +198,33 @@ class StorefrontStructuredData
             ],
         ];
         $pos = 2;
-        if ($categoryName !== '') {
+        $categoryId = (int) ($product['category_id'] ?? 0);
+        $subCategoryId = (int) ($product['sub_category_id'] ?? 0);
+        if ($categoryName !== '' && $categoryId > 0) {
+            $cat = \App\Category::query()->find($categoryId);
             $crumbs[] = [
                 '@type' => 'ListItem',
                 'position' => $pos++,
                 'name' => $categoryName,
-                'item' => route('store.products.index', ['category_id' => $product['category_id'] ?? null]),
+                'item' => $cat ? StorefrontUrlUtil::categoryUrl($cat) : route('store.products.index'),
+            ];
+        } elseif ($categoryName !== '') {
+            $crumbs[] = [
+                '@type' => 'ListItem',
+                'position' => $pos++,
+                'name' => $categoryName,
             ];
         }
-        if ($subCategoryName !== '') {
+        if ($subCategoryName !== '' && $subCategoryId > 0) {
+            $sub = \App\Category::query()->find($subCategoryId);
+            $parent = $categoryId > 0 ? \App\Category::query()->find($categoryId) : null;
+            $crumbs[] = [
+                '@type' => 'ListItem',
+                'position' => $pos++,
+                'name' => $subCategoryName,
+                'item' => $sub ? StorefrontUrlUtil::categoryUrl($sub, $parent) : null,
+            ];
+        } elseif ($subCategoryName !== '') {
             $crumbs[] = [
                 '@type' => 'ListItem',
                 'position' => $pos++,
@@ -238,6 +256,79 @@ class StorefrontStructuredData
                     'itemListElement' => $crumbs,
                 ],
             ],
+        ]];
+    }
+
+    /**
+     * Category/brand listing: BreadcrumbList + ItemList.
+     *
+     * @param  list<array<string, mixed>>  $products
+     * @param  list<array{name: string, url?: string}>  $breadcrumbs
+     * @return list<array<string, mixed>>
+     */
+    public static function forCatalogListing(
+        string $listName,
+        string $canonicalUrl,
+        array $products,
+        array $breadcrumbs = []
+    ): array {
+        $crumbItems = [];
+        foreach (array_values($breadcrumbs) as $i => $crumb) {
+            $item = [
+                '@type' => 'ListItem',
+                'position' => $i + 1,
+                'name' => (string) ($crumb['name'] ?? ''),
+            ];
+            if (! empty($crumb['url'])) {
+                $item['item'] = (string) $crumb['url'];
+            }
+            $crumbItems[] = $item;
+        }
+
+        $listElements = [];
+        $position = 1;
+        foreach ($products as $product) {
+            if (! is_array($product)) {
+                continue;
+            }
+            $id = (int) ($product['id'] ?? 0);
+            $name = trim((string) ($product['name'] ?? ''));
+            if ($id <= 0 || $name === '') {
+                continue;
+            }
+            $isServo = ($product['source'] ?? null) === 'servo';
+            $url = $isServo
+                ? StorefrontUrlUtil::servoProductUrl($name, $id)
+                : StorefrontUrlUtil::localProductUrl($name, $id);
+            $listElements[] = [
+                '@type' => 'ListItem',
+                'position' => $position++,
+                'url' => $url,
+                'name' => $name,
+                'image' => StorefrontImageUtil::preferWebpUrl((string) ($product['image_url'] ?? '')) ?: null,
+            ];
+        }
+
+        $graph = [];
+        if ($crumbItems !== []) {
+            $graph[] = [
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => $crumbItems,
+            ];
+        }
+        $graph[] = [
+            '@type' => 'ItemList',
+            'name' => $listName,
+            'url' => $canonicalUrl,
+            'numberOfItems' => count($listElements),
+            'itemListElement' => array_map(static function (array $el) {
+                return array_filter($el, static fn ($v) => $v !== null && $v !== '');
+            }, $listElements),
+        ];
+
+        return [[
+            '@context' => 'https://schema.org',
+            '@graph' => $graph,
         ]];
     }
 

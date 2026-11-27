@@ -150,8 +150,13 @@ class StorefrontSeoUtil
      *
      * @return array{title: string, h1: string, intro: string, meta_description: string, canonical: string}
      */
-    public function forCatalogLanding(?string $categoryName, ?string $brandName, ?string $subCategoryName = null): array
-    {
+    public function forCatalogLanding(
+        ?string $categoryName,
+        ?string $brandName,
+        ?string $subCategoryName = null,
+        ?string $customIntro = null,
+        ?string $canonical = null
+    ): array {
         $label = trim((string) ($subCategoryName ?: $categoryName ?: $brandName ?: 'المنتجات'));
         $h1 = $label;
         if ($brandName && $categoryName && ! $subCategoryName) {
@@ -161,7 +166,15 @@ class StorefrontSeoUtil
         }
 
         $title = $h1.' | سعر في مصر | التابعين';
-        $intro = "تسوق {$h1} من التابعين بأفضل الأسعار في مصر، مع ضمان رسمي، توصيل سريع، وخيارات تقسيط مريحة. اكتشف أحدث الموديلات وتابع العروض الحصرية.";
+        $customIntro = is_string($customIntro) ? trim(strip_tags($customIntro)) : '';
+        if (mb_strlen($customIntro) >= 150) {
+            $intro = $customIntro;
+        } else {
+            $intro = $this->defaultArabicCategoryIntro($h1);
+            if ($customIntro !== '') {
+                $intro = $customIntro."\n\n".$intro;
+            }
+        }
         $meta = Str::limit("{$h1} للبيع في مصر من التابعين — أسعار محدثة، ضمان، تقسيط، وتوصيل لجميع المحافظات. تسوق الآن واختر ما يناسبك.", 160, '');
 
         return [
@@ -169,8 +182,13 @@ class StorefrontSeoUtil
             'h1' => $h1,
             'intro' => $intro,
             'meta_description' => $meta,
-            'canonical' => $this->catalogCanonical(request()),
+            'canonical' => $canonical ?: $this->catalogCanonical(request()),
         ];
+    }
+
+    private function defaultArabicCategoryIntro(string $h1): string
+    {
+        return "تسوق {$h1} من التابعين بأفضل الأسعار في مصر، مع ضمان رسمي أصلي وخيارات تقسيط مريحة تناسب ميزانيتك. نوفّر تشكيلة واسعة من أحدث الموديلات والماركات العالمية، مع تحديث مستمر للأسعار والعروض اليومية لتجد دائماً صفقة مناسبة. جميع المنتجات المعروضة متاحة للشحن السريع إلى القاهرة والجيزة وباقي المحافظات، مع متابعة واضحة لحالة الطلب ودعم ما بعد البيع. إذا كنت تبحث عن أفضل سعر لـ {$h1} مع ضمان وجودة موثوقة، تصفّح القائمة التالية وقارن المواصفات بسهولة قبل الشراء. فريق خدمة العملاء جاهز لمساعدتك في اختيار الجهاز المناسب لاحتياجك — سواء للاستخدام اليومي أو للعمل أو للدراسة — حتى تتم عملية الشراء بثقة وراحة.";
     }
 
     public function cleanCanonical(string $url): string
@@ -189,25 +207,37 @@ class StorefrontSeoUtil
     public function catalogCanonical(?Request $request = null): string
     {
         $request = $request ?: request();
-        $keep = [];
-        foreach (['category_id', 'sub_category_id', 'brand_id'] as $key) {
-            if ($request->filled($key)) {
-                $keep[$key] = $request->input($key);
+        $businessId = \App\Http\Controllers\Frontend\StorefrontController::resolveBusinessId($request);
+
+        if ($request->filled('brand_id') && ! $request->filled('category_id') && ! $request->filled('sub_category_id')) {
+            $brand = \App\Brands::query()->where('business_id', $businessId)->find($request->integer('brand_id'));
+            if ($brand) {
+                return \App\Utils\StorefrontUrlUtil::brandUrl($brand);
             }
         }
 
-        // Prefer a single primary facet for the canonical when multiple are set.
-        if (isset($keep['sub_category_id'])) {
-            $keep = array_intersect_key($keep, array_flip(['category_id', 'sub_category_id']));
-        } elseif (isset($keep['category_id'])) {
-            $keep = ['category_id' => $keep['category_id']];
-        } elseif (isset($keep['brand_id'])) {
-            $keep = ['brand_id' => $keep['brand_id']];
+        if ($request->filled('sub_category_id') || $request->filled('category_id')) {
+            $sub = $request->filled('sub_category_id')
+                ? \App\Category::query()->where('business_id', $businessId)->find($request->integer('sub_category_id'))
+                : null;
+            $cat = null;
+            if ($sub && (int) $sub->parent_id > 0) {
+                $cat = \App\Category::query()->where('business_id', $businessId)->find((int) $sub->parent_id);
+            } elseif ($request->filled('category_id')) {
+                $cat = \App\Category::query()->where('business_id', $businessId)->find($request->integer('category_id'));
+            }
+            if ($sub && $cat) {
+                return \App\Utils\StorefrontUrlUtil::categoryUrl($sub, $cat);
+            }
+            if ($cat) {
+                return \App\Utils\StorefrontUrlUtil::categoryUrl($cat);
+            }
+            if ($sub) {
+                return \App\Utils\StorefrontUrlUtil::categoryUrl($sub);
+            }
         }
 
-        return $keep === []
-            ? route('store.products.index')
-            : route('store.products.index', $keep);
+        return route('store.products.index');
     }
 
     private function hasNoisyFacetQuery(Request $request): bool

@@ -641,12 +641,23 @@
 	let tab3eenCatalogCache = null;
 	let tab3eenCatalogFetchedAt = 0;
 
-	function storeProductShowUrl(id) {
-		return STORE_PRODUCTS_INDEX_BASE + '/' + encodeURIComponent(String(id));
+	function storefrontSlugify(name) {
+		const raw = String(name || '').trim().toLowerCase();
+		if (!raw) return 'product';
+		const ascii = raw
+			.replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+			.replace(/^-+|-+$/g, '');
+		return ascii || 'product';
 	}
 
-	function storeTab3eenProductShowUrl(id) {
-		return STORE_TAB3EEN_PRODUCTS_BASE + '/' + encodeURIComponent(String(id));
+	function storeProductShowUrl(id, name) {
+		const param = storefrontSlugify(name) + '-' + String(id);
+		return STORE_PRODUCTS_INDEX_BASE + '/' + encodeURIComponent(param);
+	}
+
+	function storeTab3eenProductShowUrl(id, name) {
+		const param = storefrontSlugify(name) + '-' + String(id);
+		return STORE_TAB3EEN_PRODUCTS_BASE + '/' + encodeURIComponent(param);
 	}
 
 	function saveCartToStorage() {
@@ -932,7 +943,7 @@
 				</div>
 				<div class="prod-info">
 					<div class="prod-brand">${p.brand || 'Brand'}</div>
-					<div class="prod-name"><a href="${storeProductShowUrl(p.id)}" title="عرض تفاصيل المنتج">${p.name}</a></div>
+					<div class="prod-name"><a href="${storeProductShowUrl(p.id, p.name)}" title="عرض تفاصيل المنتج">${p.name}</a></div>
 					${variations.length ? `<div class="prod-variant-wrap"><select class="prod-variant" data-id="${p.id}">${variantsOptions}</select></div>` : ''}
 					<div class="price-row"><span class="price-now" id="prod-price-${p.id}">${fmt(defaultPrice)}</span>${oldHtml}</div>
 				</div>
@@ -1888,8 +1899,8 @@
 						const productSource = String(p.source ||
 							source || '');
 						const href = productSource === 'servo' ?
-							storeTab3eenProductShowUrl(pid) :
-							storeProductShowUrl(pid);
+							storeTab3eenProductShowUrl(pid, name) :
+							storeProductShowUrl(pid, name);
 						const priceHtml = old && old > price ?
 							`<span class="mega-pprice">${fmt(price)}</span> <span style="text-decoration:line-through;color:var(--light);font-size:.75rem;">${fmt(old)}</span>` :
 							`<span class="mega-pprice">${fmt(price)}</span>`;
@@ -1951,7 +1962,7 @@
 			const endsAt = d.ends_at || '';
 			const discountPct = offerDiscountPercent(d.old_price, d.price);
 			return `
-			<div class="flash-card" data-product-href="${storeProductShowUrl(d.id)}" role="link" tabindex="0">
+			<div class="flash-card" data-product-href="${storeProductShowUrl(d.id, d.name)}" role="link" tabindex="0">
 				${discountPct > 0 ? `<span class="badge-disc" style="position:absolute;top:12px;inset-inline-end:12px;">-${discountPct}%</span>` : ''}
 				<img class="flash-img" src="${d.image_url}" alt="${d.name}" width="240" height="200" loading="lazy" decoding="async">
 				<div class="flash-name">${d.name}</div>

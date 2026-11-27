@@ -14,6 +14,7 @@ use App\StorePage;
 use App\Services\Tab3eenCatalogService;
 use App\Utils\StorefrontSeoUtil;
 use App\Utils\StorefrontStructuredData;
+use App\Utils\StorefrontUrlUtil;
 use App\Variation;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
@@ -90,28 +91,37 @@ class StorefrontController extends Controller
         ]);
     }
 
-    public function tab3eenProduct(Request $request, int $id, Tab3eenCatalogService $tab3eenCatalogService)
+    public function tab3eenProduct(Request $request, string $product, Tab3eenCatalogService $tab3eenCatalogService)
     {
-        $product = $tab3eenCatalogService->getProduct($id);
+        $id = StorefrontUrlUtil::parseId($product);
+        abort_if($id === null || $id <= 0, 404);
 
-        if ($product === null) {
+        $productData = $tab3eenCatalogService->getProduct($id);
+
+        if ($productData === null) {
             abort(404);
         }
 
         $payload = [
             'success' => true,
-            'data' => $product,
+            'data' => $productData,
         ];
 
         if ($request->expectsJson()) {
             return response()->json($payload);
         }
 
-        $productArr = is_array($product) ? $product : (array) $product;
+        $productArr = is_array($productData) ? $productData : (array) $productData;
+        $canonicalParam = StorefrontUrlUtil::productParam((string) ($productArr['name'] ?? 'product'), $id);
+        if ($product !== $canonicalParam) {
+            return redirect()->route('store.tab3een.products.show', ['product' => $canonicalParam], 301);
+        }
+
         $firstVar = collect($productArr['variations'] ?? [])->first();
+        $canonical = StorefrontUrlUtil::servoProductUrl((string) ($productArr['name'] ?? 'product'), $id);
         $seo = app(StorefrontSeoUtil::class)->forProduct(
             $productArr,
-            route('store.tab3een.products.show', $productArr['id'] ?? request()->route('id')),
+            $canonical,
             [
                 'brand' => $productArr['brand'] ?? null,
                 'price' => is_array($firstVar) ? ($firstVar['price_inc_tax'] ?? $firstVar['price'] ?? null) : null,
@@ -205,6 +215,15 @@ class StorefrontController extends Controller
         }
 
         $business_id = self::resolveBusinessId($request);
+
+        // 301 query-string category/brand landings to clean slug URLs (HTML only).
+        if (! $request->expectsJson()) {
+            $slugRedirect = $this->maybeRedirectFacetToSlug($request, $business_id);
+            if ($slugRedirect) {
+                return $slugRedirect;
+            }
+        }
+
         $location_id = $this->resolveLocationId($business_id, $request);
         $business_location_ids = BusinessLocation::where('business_id', $business_id)->where('is_active', 1)->pluck('id');
         [$selectedCategoryId, $selectedSubCategoryId] = $this->resolveStorefrontCategoryFilters($request, $business_id);
@@ -393,28 +412,52 @@ class StorefrontController extends Controller
 
             $priceSlider = $this->getStorefrontCatalogPriceSliderSpec($business_id, $business_location_ids);
 
-            $categoryName = $selectedCategoryId
-                ? optional($categories->firstWhere('id', (int) $selectedCategoryId))->name
+            $selectedCategory = $selectedCategoryId
+                ? Category::query()->where('business_id', $business_id)->find((int) $selectedCategoryId)
                 : null;
-            $subCategoryName = $selectedSubCategoryId
-                ? optional($subCategories->firstWhere('id', (int) $selectedSubCategoryId))->name
+            $selectedSubCategory = $selectedSubCategoryId
+                ? Category::query()->where('business_id', $business_id)->find((int) $selectedSubCategoryId)
                 : null;
-            $brandName = $request->filled('brand_id')
-                ? optional($brands->firstWhere('id', $request->integer('brand_id')))->name
+            $selectedBrand = $request->filled('brand_id')
+                ? Brands::query()->where('business_id', $business_id)->find($request->integer('brand_id'))
                 : null;
+
+            $categoryName = $selectedCategory?->name;
+            $subCategoryName = $selectedSubCategory?->name;
+            $brandName = $selectedBrand?->name;
+            $description = trim((string) ($selectedSubCategory->description ?? $selectedCategory->description ?? ''));
+
             $catalogLanding = null;
             $viewSeo = [];
+            $jsonLd = null;
             if ($categoryName || $subCategoryName || $brandName) {
+                $canonical = $selectedSubCategory
+                    ? StorefrontUrlUtil::categoryUrl($selectedSubCategory, $selectedCategory)
+                    : ($selectedCategory
+                        ? StorefrontUrlUtil::categoryUrl($selectedCategory)
+                        : ($selectedBrand ? StorefrontUrlUtil::brandUrl($selectedBrand) : route('store.products.index')));
+
                 $catalogLanding = app(StorefrontSeoUtil::class)->forCatalogLanding(
                     $categoryName ? (string) $categoryName : null,
                     $brandName ? (string) $brandName : null,
-                    $subCategoryName ? (string) $subCategoryName : null
+                    $subCategoryName ? (string) $subCategoryName : null,
+                    $description !== '' ? $description : null,
+                    $canonical
                 );
                 $viewSeo = [
                     'title' => $catalogLanding['title'],
                     'metaDescription' => $catalogLanding['meta_description'],
                     'seoCanonical' => $catalogLanding['canonical'],
                 ];
+                $jsonLd = StorefrontStructuredData::forCatalogListing(
+                    (string) $catalogLanding['h1'],
+                    (string) $catalogLanding['canonical'],
+                    $products->getCollection()->all(),
+                    [
+                        ['name' => 'الرئيسية', 'url' => url('/')],
+                        ['name' => (string) $catalogLanding['h1'], 'url' => (string) $catalogLanding['canonical']],
+                    ]
+                );
             }
 
             return view('frontend.store.products')->with(array_merge([
@@ -428,6 +471,7 @@ class StorefrontController extends Controller
                 'store_price_slider_max' => $priceSlider['max'],
                 'store_price_slider_step' => $priceSlider['step'],
                 'catalogLanding' => $catalogLanding,
+                'jsonLd' => $jsonLd,
                 // Backwards compatibility for any other markup that might still read from `payload`.
                 'payload' => $payload,
             ], $viewSeo));
@@ -438,20 +482,30 @@ class StorefrontController extends Controller
         return response()->json($payload);
     }
 
-    public function product(Request $request, int $id)
+    public function product(Request $request, string $product)
     {
+        $id = StorefrontUrlUtil::parseId($product);
+        abort_if($id === null || $id <= 0, 404);
+
         $business_id = self::resolveBusinessId($request);
         $location_id = $this->resolveLocationId($business_id, $request);
 
         // Match catalog visibility: stock in any business location (see `products()` + `inStockByBusiness`).
         // Requiring stock only at `resolveLocationId()` caused 404 when default location differed from stocked locations.
-        $product = Product::where('business_id', $business_id)
+        $productModel = Product::where('business_id', $business_id)
             ->active()
             ->productForSales()
             ->activeInApp()
             ->inStockByBusiness($business_id)
             ->with(['brand:id,name', 'category:id,name', 'sub_category:id,name', 'unit:id,actual_name,short_name', 'warranty'])
             ->findOrFail($id);
+
+        $canonicalParam = StorefrontUrlUtil::productParam((string) $productModel->name, (int) $productModel->id);
+        if (! $request->expectsJson() && $product !== $canonicalParam) {
+            return redirect()->route('store.products.show', ['product' => $canonicalParam], 301);
+        }
+
+        $product = $productModel;
 
         $location_records = BusinessLocation::where('business_id', $business_id)
             ->where('is_active', 1)
@@ -590,10 +644,14 @@ class StorefrontController extends Controller
 
         if (! $request->expectsJson()) {
             $firstPriced = collect($payload['data']['variations'] ?? [])->first();
-            $seo = app(StorefrontSeoUtil::class)->forProduct($product, route('store.products.show', $product->id), [
-                'brand' => $brandName,
-                'price' => is_array($firstPriced) ? ($firstPriced['price_inc_tax'] ?? null) : null,
-            ]);
+            $seo = app(StorefrontSeoUtil::class)->forProduct(
+                $product,
+                StorefrontUrlUtil::localProductUrl((string) $product->name, (int) $product->id),
+                [
+                    'brand' => $brandName,
+                    'price' => is_array($firstPriced) ? ($firstPriced['price_inc_tax'] ?? null) : null,
+                ]
+            );
             $jsonLd = StorefrontStructuredData::forProduct(
                 array_merge($payload['data'], [
                     'category_id' => $product->category_id,
@@ -619,6 +677,43 @@ class StorefrontController extends Controller
         }
 
         return response()->json($payload);
+    }
+
+    /**
+     * Clean category landing: /store/c/{slug}[/sub]
+     */
+    public function categoryLanding(Request $request, string $slug, ?string $sub = null)
+    {
+        $business_id = self::resolveBusinessId($request);
+        $category = StorefrontUrlUtil::findCategoryBySlug($business_id, $slug, null);
+        abort_if(! $category, 404);
+
+        $subCategory = null;
+        if ($sub) {
+            $subCategory = StorefrontUrlUtil::findCategoryBySlug($business_id, $sub, (int) $category->id);
+            abort_if(! $subCategory, 404);
+        }
+
+        $request->merge([
+            'category_id' => (int) $category->id,
+            'sub_category_id' => $subCategory ? (int) $subCategory->id : null,
+        ]);
+
+        return $this->products($request, app(Tab3eenCatalogService::class));
+    }
+
+    /**
+     * Clean brand landing: /store/b/{slug}-{id}
+     */
+    public function brandLanding(Request $request, string $slug)
+    {
+        $business_id = self::resolveBusinessId($request);
+        $brand = StorefrontUrlUtil::findBrandBySlug($business_id, $slug);
+        abort_if(! $brand, 404);
+
+        $request->merge(['brand_id' => (int) $brand->id]);
+
+        return $this->products($request, app(Tab3eenCatalogService::class));
     }
 
     public function categories(Request $request)
@@ -1367,7 +1462,7 @@ class StorefrontController extends Controller
                 'type' => 'product',
                 'id' => $p->id,
                 'name' => $p->name,
-                'url' => route('store.products.show', ['id' => $p->id]),
+                'url' => StorefrontUrlUtil::localProductUrl((string) $p->name, (int) $p->id),
             ];
         }
 
@@ -1377,7 +1472,7 @@ class StorefrontController extends Controller
                 'id' => $p['id'],
                 'name' => $p['name'],
                 'source' => 'servo',
-                'url' => route('store.tab3een.products.show', ['id' => $p['id']]),
+                'url' => StorefrontUrlUtil::servoProductUrl((string) $p['name'], (int) $p['id']),
             ];
         }
 
@@ -1385,6 +1480,56 @@ class StorefrontController extends Controller
             'success' => true,
             'results' => $results,
         ]);
+    }
+
+    /**
+     * Redirect /store/products?category_id=… / brand_id=… to /store/c/… or /store/b/…
+     * when there are no other noisy filters.
+     */
+    private function maybeRedirectFacetToSlug(Request $request, int $businessId)
+    {
+        $routeName = optional($request->route())->getName();
+        if ($routeName !== 'store.products.index') {
+            return null;
+        }
+
+        $allowed = ['category_id', 'sub_category_id', 'brand_id'];
+        $extra = collect($request->query())->except($allowed)->filter(function ($v) {
+            return $v !== null && $v !== '';
+        });
+        if ($extra->isNotEmpty()) {
+            return null;
+        }
+
+        if ($request->filled('brand_id') && ! $request->filled('category_id') && ! $request->filled('sub_category_id')) {
+            $brand = Brands::query()->where('business_id', $businessId)->find($request->integer('brand_id'));
+            if ($brand) {
+                return redirect()->to(StorefrontUrlUtil::brandUrl($brand), 301);
+            }
+        }
+
+        if ($request->filled('sub_category_id') || $request->filled('category_id')) {
+            $sub = $request->filled('sub_category_id')
+                ? Category::query()->where('business_id', $businessId)->find($request->integer('sub_category_id'))
+                : null;
+            $cat = null;
+            if ($sub && (int) $sub->parent_id > 0) {
+                $cat = Category::query()->where('business_id', $businessId)->find((int) $sub->parent_id);
+            } elseif ($request->filled('category_id')) {
+                $cat = Category::query()->where('business_id', $businessId)->find($request->integer('category_id'));
+            }
+            if ($sub && $cat) {
+                return redirect()->to(StorefrontUrlUtil::categoryUrl($sub, $cat), 301);
+            }
+            if ($cat) {
+                return redirect()->to(StorefrontUrlUtil::categoryUrl($cat), 301);
+            }
+            if ($sub) {
+                return redirect()->to(StorefrontUrlUtil::categoryUrl($sub), 301);
+            }
+        }
+
+        return null;
     }
 
     /**

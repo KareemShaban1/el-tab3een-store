@@ -99,7 +99,7 @@ class StoreProductReviewController extends Controller
         }
 
         return redirect()
-            ->to(route('store.products.show', $product->id).'#product-reviews')
+            ->to(\App\Utils\StorefrontUrlUtil::localProductUrl((string) $product->name, (int) $product->id).'#product-reviews')
             ->with('review_status', $message);
     }
 };

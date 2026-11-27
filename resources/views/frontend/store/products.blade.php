@@ -881,7 +881,7 @@ if ($sPmax <= $sPmin) { $sPmax=$sPmin + 1; } $sliderRngLo=$sPmin; $sliderRngHi=$
 						@endphp
 						<h1 class="products-title">{{ $productsHeading }}</h1>
 						@if (! empty($catalogLanding['intro']))
-						<p class="products-intro" style="margin:8px 0 0;color:var(--muted);font-size:.92rem;line-height:1.7;max-width:52rem;">{{ $catalogLanding['intro'] }}</p>
+						<p class="products-intro" style="margin:8px 0 12px;color:var(--muted);font-size:.92rem;line-height:1.85;max-width:52rem;white-space:pre-line;">{{ $catalogLanding['intro'] }}</p>
 						@endif
 						<div class="products-meta">{{ __('lang_v1.total') }}:
 							{{ $products->total() }}</div>
@@ -917,8 +917,8 @@ if ($sPmax <= $sPmin) { $sPmax=$sPmin + 1; } $sliderRngLo=$sPmin; $sliderRngHi=$
 					($item['variation_id'] ?? $item['id']);
 					$isServoItem = ($item['source'] ?? null) === 'servo';
 					$productShowUrl = $isServoItem
-					? route('store.tab3een.products.show', $item['id'])
-					: route('store.products.show', $item['id']);
+					? \App\Utils\StorefrontUrlUtil::servoProductUrl((string) $item['name'], (int) $item['id'])
+					: \App\Utils\StorefrontUrlUtil::localProductUrl((string) $item['name'], (int) $item['id']);
 					@endphp
 					<div class="prod-card">
 						<div class="prod-img-wrap">
@@ -1273,12 +1273,19 @@ if ($sPmax <= $sPmin) { $sPmax=$sPmin + 1; } $sliderRngLo=$sPmin; $sliderRngHi=$
 		const grid = main.querySelector('.products-grid');
 		const pagWrap = main.querySelector('.store-products-pagination');
 		const metaTotal = main.querySelector('.products-meta');
-		const productShowTpl = @json(route('store.products.show', ['id' => '__ID__']));
-		const servoProductShowTpl = @json(route('store.tab3een.products.show', ['id' => '__ID__']));
+		const productShowBase = @json(rtrim(url('/store/products'), '/'));
+		const servoProductShowBase = @json(rtrim(url('/store/tab3een/products'), '/'));
 
-		function productUrl(id, source) {
-			const tpl = source === 'servo' ? servoProductShowTpl : productShowTpl;
-			return tpl.replace('__ID__', String(id));
+		function productSlugParam(id, name) {
+			const raw = String(name || '').trim().toLowerCase()
+				.replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+				.replace(/^-+|-+$/g, '');
+			return encodeURIComponent((raw || 'product') + '-' + String(id));
+		}
+
+		function productUrl(id, source, name) {
+			const base = source === 'servo' ? servoProductShowBase : productShowBase;
+			return base + '/' + productSlugParam(id, name);
 		}
 
 		function fmtMoney(n) {
@@ -1844,7 +1851,7 @@ if ($sPmax <= $sPmin) { $sPmax=$sPmin + 1; } $sliderRngLo=$sPmin; $sliderRngHi=$
 				const variantBlock = variations.length ?
 					`<div class="prod-variant-wrap"><select class="prod-variant" data-id="${pid}">${variantsOptions}</select></div>` :
 					'';
-				const showUrl = productUrl(pid, p.source || null);
+				const showUrl = productUrl(pid, p.source || null, p.name || nm);
 				return `
                 <div class="prod-card">
                     <div class="prod-img-wrap">

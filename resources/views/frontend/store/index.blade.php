@@ -13,7 +13,7 @@
             <h3>{{ $product['name'] }}</h3>
             <div class="muted">{{ $product['brand'] }} {{ $product['category'] ? ' - '.$product['category'] : '' }}</div>
             <div style="margin:10px 0;"><strong>{{ number_format((float)$product['price'], 2) }}</strong></div>
-            <a class="btn" href="{{ route('store.products.show', $product['id']) }}">View</a>
+            <a class="btn" href="{{ \App\Utils\StorefrontUrlUtil::localProductUrl((string) $product['name'], (int) $product['id']) }}">View</a>
         </div>
     @empty
         <div class="card">No products found.</div>

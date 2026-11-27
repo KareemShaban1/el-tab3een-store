@@ -143,11 +143,21 @@ Route::middleware(['setData'])->group(function () {
             Route::middleware('storefront.cache')->group(function () {
                 Route::get('/', [StorefrontController::class, 'home'])->name('home');
                 Route::get('/products', [StorefrontController::class, 'products'])->name('products.index');
-                Route::get('/products/{id}', [StorefrontController::class, 'product'])->name('products.show');
+                // Canonical product URLs: /store/products/{slug}-{id} (plain {id} 301s to slug form)
+                Route::get('/products/{product}', [StorefrontController::class, 'product'])
+                    ->where('product', '[^/]+')
+                    ->name('products.show');
+                Route::get('/c/{slug}/{sub?}', [StorefrontController::class, 'categoryLanding'])
+                    ->where('slug', '[^/]+')
+                    ->where('sub', '[^/]+')
+                    ->name('categories.show');
+                Route::get('/b/{slug}', [StorefrontController::class, 'brandLanding'])
+                    ->where('slug', '[^/]+')
+                    ->name('brands.show');
                 Route::get('/categories', [StorefrontController::class, 'categories'])->name('categories.index');
                 Route::get('/flash-deals', [StorefrontController::class, 'flashDeals'])->name('flash_deals.index');
-                Route::get('/tab3een/products/{id}', [StorefrontController::class, 'tab3eenProduct'])
-                    ->whereNumber('id')
+                Route::get('/tab3een/products/{product}', [StorefrontController::class, 'tab3eenProduct'])
+                    ->where('product', '[^/]+')
                     ->name('tab3een.products.show');
                 Route::get('/pages/{slug}', [StorefrontController::class, 'page'])->name('pages.show');
             });

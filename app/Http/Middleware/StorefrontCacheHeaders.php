@@ -18,6 +18,8 @@ class StorefrontCacheHeaders
         'store.products.index',
         'store.products.show',
         'store.tab3een.products.show',
+        'store.categories.show',
+        'store.brands.show',
         'store.pages.show',
         'store.flash_deals.index',
         'store.sitemap',
