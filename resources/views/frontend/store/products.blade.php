@@ -874,7 +874,15 @@ if ($sPmax <= $sPmin) { $sPmax=$sPmin + 1; } $sliderRngLo=$sPmin; $sliderRngHi=$
 			<div class="card">
 				<div class="products-head">
 					<div>
-						<h2 class="products-title">{{ __('lang_v1.products') }}</h2>
+						@php
+						$productsHeading = ! empty($catalogLanding['h1'])
+							? $catalogLanding['h1']
+							: (! empty($servoCategoryName) ? $servoCategoryName : __('lang_v1.products'));
+						@endphp
+						<h1 class="products-title">{{ $productsHeading }}</h1>
+						@if (! empty($catalogLanding['intro']))
+						<p class="products-intro" style="margin:8px 0 0;color:var(--muted);font-size:.92rem;line-height:1.7;max-width:52rem;">{{ $catalogLanding['intro'] }}</p>
+						@endif
 						<div class="products-meta">{{ __('lang_v1.total') }}:
 							{{ $products->total() }}</div>
 					</div>
@@ -918,7 +926,10 @@ if ($sPmax <= $sPmin) { $sPmax=$sPmin + 1; } $sliderRngLo=$sPmin; $sliderRngHi=$
 								title="عرض تفاصيل المنتج">
 								<img class="prod-img"
 									src="{{ $item['image_url'] }}"
-									alt="{{ $item['name'] }}">
+									alt="{{ $item['name'] }}"
+									width="600" height="600"
+									loading="lazy"
+									decoding="async">
 							</a>
 							<div class="prod-badges">
 								<span class="badge-disc"

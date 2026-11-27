@@ -9,7 +9,7 @@
 <div class="grid">
     @forelse($products as $product)
         <div class="card">
-            <img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" style="width:100%;height:160px;object-fit:cover;border-radius:6px;">
+            <img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" width="320" height="160" loading="lazy" decoding="async" style="width:100%;height:160px;object-fit:cover;border-radius:6px;">
             <h3>{{ $product['name'] }}</h3>
             <div class="muted">{{ $product['brand'] }} {{ $product['category'] ? ' - '.$product['category'] : '' }}</div>
             <div style="margin:10px 0;"><strong>{{ number_format((float)$product['price'], 2) }}</strong></div>

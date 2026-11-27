@@ -1,2 +1,24 @@
 User-agent: *
-Disallow:
+Allow: /
+
+# Private / transactional
+Disallow: /store/login
+Disallow: /store/register
+Disallow: /store/password/
+Disallow: /store/checkout
+Disallow: /store/account/
+Disallow: /login
+Disallow: /register
+Disallow: /password/
+
+# Noisy filter / search / pagination params (category & brand landing URLs stay allowed for sitemap)
+Disallow: /*?*price_min=
+Disallow: /*?*price_max=
+Disallow: /*?*sort=
+Disallow: /*?*q=
+Disallow: /*?*source=
+Disallow: /*?*page=
+
+# After deploy, regenerate with: php artisan storefront:sitemap
+# Then submit the absolute URL in Google Search Console (https://YOUR-DOMAIN/sitemap.xml)
+Sitemap: /sitemap.xml

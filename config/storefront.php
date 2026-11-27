@@ -48,4 +48,22 @@ return [
     'support_phone' => env('STOREFRONT_SUPPORT_PHONE', '19900'),
     'support_email' => env('STOREFRONT_SUPPORT_EMAIL', 'info@eltab3een.com'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Anonymous HTML page cache (guest GET responses)
+    |--------------------------------------------------------------------------
+    */
+    'page_cache_enabled' => filter_var(env('STOREFRONT_PAGE_CACHE', true), FILTER_VALIDATE_BOOLEAN),
+    'page_cache_ttl' => (int) env('STOREFRONT_PAGE_CACHE_TTL', 120),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Force HTTPS + host from APP_URL (301)
+    |--------------------------------------------------------------------------
+    */
+    'force_canonical_host' => filter_var(
+        env('STOREFRONT_FORCE_CANONICAL_HOST', env('APP_ENV') === 'local' ? false : true),
+        FILTER_VALIDATE_BOOLEAN
+    ),
+
 ];

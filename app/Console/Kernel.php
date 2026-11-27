@@ -33,6 +33,8 @@ class Kernel extends ConsoleKernel
 
             $schedule->command('pos:generateRecurringExpense')->dailyAt('02:00');
 
+            $schedule->command('storefront:sitemap')->dailyAt('03:15');
+
         }
 
         if ($env === 'demo') {

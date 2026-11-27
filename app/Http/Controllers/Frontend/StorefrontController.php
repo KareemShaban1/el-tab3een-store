@@ -13,6 +13,7 @@ use App\StoreHeroBanner;
 use App\StorePage;
 use App\Services\Tab3eenCatalogService;
 use App\Utils\StorefrontSeoUtil;
+use App\Utils\StorefrontStructuredData;
 use App\Variation;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
@@ -60,10 +61,17 @@ class StorefrontController extends Controller
             ->getActiveFlashSales($business_id, $location_id, $business_location_ids)
             ->isNotEmpty();
 
+        $appearance = StorefrontStructuredData::appearanceForBusiness($business_id);
+        $jsonLd = StorefrontStructuredData::forHomepage(
+            $appearance,
+            route('store.products.index').'?q={search_term_string}'
+        );
+
         return view('frontend.welcome', [
             'tab3eenCatalog' => $tab3eenCatalog,
             'heroBanners' => $heroBanners,
             'hasFlashSales' => $hasFlashSales,
+            'jsonLd' => $jsonLd,
             'heroStats' => [
                 'products' => $this->formatHeroStat($localProductCount + $tab3eenProductCount),
                 'customers' => $this->formatHeroStat($customerCount),
@@ -99,10 +107,17 @@ class StorefrontController extends Controller
             return response()->json($payload);
         }
 
+        $productArr = is_array($product) ? $product : (array) $product;
+        $firstVar = collect($productArr['variations'] ?? [])->first();
         $seo = app(StorefrontSeoUtil::class)->forProduct(
-            is_array($product) ? $product : (array) $product,
-            $request->url()
+            $productArr,
+            route('store.tab3een.products.show', $productArr['id'] ?? request()->route('id')),
+            [
+                'brand' => $productArr['brand'] ?? null,
+                'price' => is_array($firstVar) ? ($firstVar['price_inc_tax'] ?? $firstVar['price'] ?? null) : null,
+            ]
         );
+        $jsonLd = StorefrontStructuredData::forProduct($productArr, (string) $seo['canonical']);
 
         return view('frontend.store.product', [
             'payload' => $payload,
@@ -112,6 +127,8 @@ class StorefrontController extends Controller
             'metaKeywords' => $seo['meta_keywords'],
             'seoOgImage' => $seo['og_image'],
             'seoCanonical' => $seo['canonical'],
+            'jsonLd' => $jsonLd,
+            'seoOgType' => 'product',
         ]);
     }
 
@@ -376,7 +393,31 @@ class StorefrontController extends Controller
 
             $priceSlider = $this->getStorefrontCatalogPriceSliderSpec($business_id, $business_location_ids);
 
-            return view('frontend.store.products')->with([
+            $categoryName = $selectedCategoryId
+                ? optional($categories->firstWhere('id', (int) $selectedCategoryId))->name
+                : null;
+            $subCategoryName = $selectedSubCategoryId
+                ? optional($subCategories->firstWhere('id', (int) $selectedSubCategoryId))->name
+                : null;
+            $brandName = $request->filled('brand_id')
+                ? optional($brands->firstWhere('id', $request->integer('brand_id')))->name
+                : null;
+            $catalogLanding = null;
+            $viewSeo = [];
+            if ($categoryName || $subCategoryName || $brandName) {
+                $catalogLanding = app(StorefrontSeoUtil::class)->forCatalogLanding(
+                    $categoryName ? (string) $categoryName : null,
+                    $brandName ? (string) $brandName : null,
+                    $subCategoryName ? (string) $subCategoryName : null
+                );
+                $viewSeo = [
+                    'title' => $catalogLanding['title'],
+                    'metaDescription' => $catalogLanding['meta_description'],
+                    'seoCanonical' => $catalogLanding['canonical'],
+                ];
+            }
+
+            return view('frontend.store.products')->with(array_merge([
                 'products' => $products,
                 'categories' => $categories,
                 'sub_categories' => $subCategories,
@@ -386,9 +427,10 @@ class StorefrontController extends Controller
                 'store_price_slider_min' => $priceSlider['min'],
                 'store_price_slider_max' => $priceSlider['max'],
                 'store_price_slider_step' => $priceSlider['step'],
+                'catalogLanding' => $catalogLanding,
                 // Backwards compatibility for any other markup that might still read from `payload`.
                 'payload' => $payload,
-            ]);
+            ], $viewSeo));
         }
 
         $payload['pagination_html'] = (string) $products->links();
@@ -547,7 +589,19 @@ class StorefrontController extends Controller
         );
 
         if (! $request->expectsJson()) {
-            $seo = app(StorefrontSeoUtil::class)->forProduct($product, $request->url());
+            $firstPriced = collect($payload['data']['variations'] ?? [])->first();
+            $seo = app(StorefrontSeoUtil::class)->forProduct($product, route('store.products.show', $product->id), [
+                'brand' => $brandName,
+                'price' => is_array($firstPriced) ? ($firstPriced['price_inc_tax'] ?? null) : null,
+            ]);
+            $jsonLd = StorefrontStructuredData::forProduct(
+                array_merge($payload['data'], [
+                    'category_id' => $product->category_id,
+                    'sub_category_id' => $product->sub_category_id,
+                ]),
+                (string) $seo['canonical'],
+                $reviewData['summary'] ?? null
+            );
 
             return view('frontend.store.product')->with([
                 'payload' => $payload,
@@ -556,6 +610,8 @@ class StorefrontController extends Controller
                 'metaKeywords' => $seo['meta_keywords'],
                 'seoOgImage' => $seo['og_image'],
                 'seoCanonical' => $seo['canonical'],
+                'jsonLd' => $jsonLd,
+                'seoOgType' => 'product',
                 'reviewSummary' => $reviewData['summary'],
                 'productReviews' => $reviewData['items'],
                 'customerReview' => $reviewData['mine'],
@@ -1018,7 +1074,22 @@ class StorefrontController extends Controller
                 ->map(fn ($product) => $this->mapServoCatalogProductForStorefront($product, ['name' => '', 'category_name' => '', 'sub_category_name' => '']));
             $priceSlider = $this->getServoCatalogPriceSliderSpec($priceSliderSource);
 
-            return view('frontend.store.products')->with([
+            $catalogLanding = null;
+            $viewSeo = [];
+            if ($servoCategoryName !== '') {
+                $catalogLanding = app(StorefrontSeoUtil::class)->forCatalogLanding(
+                    $servoCategoryName,
+                    null,
+                    null
+                );
+                $viewSeo = [
+                    'title' => $catalogLanding['title'],
+                    'metaDescription' => $catalogLanding['meta_description'],
+                    'seoCanonical' => $catalogLanding['canonical'],
+                ];
+            }
+
+            return view('frontend.store.products')->with(array_merge([
                 'products' => $products,
                 'categories' => $categories,
                 'sub_categories' => $subCategories,
@@ -1031,7 +1102,8 @@ class StorefrontController extends Controller
                 'payload' => $payload,
                 'isServoCatalog' => true,
                 'servoCategoryName' => $servoCategoryName,
-            ]);
+                'catalogLanding' => $catalogLanding,
+            ], $viewSeo));
         }
 
         $payload['pagination_html'] = (string) $products->links();

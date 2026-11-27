@@ -50,7 +50,11 @@
 						@if (! empty($banner->badge))
 						<div class="hero-badge">{{ $banner->badge }}</div>
 						@endif
+						@if ($index === 0)
 						<h1 class="hero-title">{!! $banner->title !!}</h1>
+						@else
+						<p class="hero-title">{!! $banner->title !!}</p>
+						@endif
 						@if (! empty($banner->content))
 						<p class="hero-desc">{{ $banner->content }}</p>
 						@endif
@@ -65,7 +69,9 @@
 					<div class="hero-visual">
 						<div class="hero-glow"></div>
 						<img class="hero-img" src="{{ $imageUrl }}"
-							alt="{{ $imageAlt }}">
+							alt="{{ $imageAlt }}"
+							width="430" height="430"
+							@if ($index === 0) fetchpriority="high" @else loading="lazy" @endif>
 						<!-- <div class="float-badge fb1">
 							<div class="fb-icon" style="background:#fff3e0;">⭐
 							</div>
@@ -364,8 +370,11 @@ if ($subId <= 0 || $subName==='' ) { return []; } return [[ 'id'=> $subId,
 				<div class="prod-card">
 					<div class="prod-img-wrap">
 						<img class="prod-img"
-							src="{{ $product['image_url'] ?: 'https://placehold.co/400x400/F8F9FC/2D294E?text=Product' }}"
-							alt="{{ $product['name'] }}">
+							src="{{ $product['image_url'] ?: asset('img/default.png') }}"
+							alt="{{ $product['name'] }}"
+							width="600" height="600"
+							loading="lazy"
+							decoding="async">
 						<div class="prod-actions">
 							@if ($hasPrice)
 							<button type="button" class="pa-cart"

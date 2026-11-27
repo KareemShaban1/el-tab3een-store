@@ -43,7 +43,9 @@ class StoreHeroBanner extends Model
             return $this->image;
         }
 
-        return asset('uploads/hero_banners/'.$this->image);
+        $url = asset('uploads/hero_banners/'.$this->image);
+
+        return \App\Utils\StorefrontImageUtil::preferWebpUrl($url) ?: $url;
     }
 
     public static function defaultFallback(): self

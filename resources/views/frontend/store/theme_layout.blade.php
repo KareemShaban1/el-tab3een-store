@@ -71,7 +71,7 @@
 
 				<!-- Logo -->
 				<a href="{{ route('welcome') }}" class="logo">
-					<img src="{{ asset('img/logo.png') }}" alt="logo" class="logo-img">
+					<img src="{{ asset('img/logo.png') }}" alt="logo" class="logo-img" width="110" height="80">
 					<!-- <div>
 						<div class="logo-name">
 							{{ $appearance['brand_name'] ?? 'التابعين' }}
@@ -917,7 +917,7 @@
 			return `
 			<div class="prod-card">
 				<div class="prod-img-wrap">
-					<img class="prod-img" src="${p.image_url}" alt="${p.name}">
+					<img class="prod-img" src="${p.image_url}" alt="${p.name}" width="600" height="600" loading="lazy" decoding="async">
 					<div class="prod-badges">${saleBadge}${idx < 2 && discountPct < 1 ? '<span class="badge-new">جديد</span>' : ''}</div>
 					<div class="prod-actions">
 						<button class="pa-cart" data-id="${p.id}" data-name="${p.name}" data-price="${defaultPrice}" data-variation-id="${defaultVariant ? Number(defaultVariant.variation_id) : (p.variation_id || p.id)}">
@@ -1442,7 +1442,7 @@
 
 	function categoryImageHtml(name, imageUrl, className) {
 		const src = megaEsc(categoryMediaUrl(imageUrl));
-		return `<img src="${src}" alt="${megaEsc(name || '')}" class="${className}" data-category-img="1">`;
+		return `<img src="${src}" alt="${megaEsc(name || '')}" class="${className}" width="132" height="132" loading="lazy" decoding="async" data-category-img="1">`;
 	}
 
 	function bindCategoryImageFallback(root) {
@@ -1894,7 +1894,7 @@
 							`<span class="mega-pprice">${fmt(price)}</span> <span style="text-decoration:line-through;color:var(--light);font-size:.75rem;">${fmt(old)}</span>` :
 							`<span class="mega-pprice">${fmt(price)}</span>`;
 						return `<a href="${href}" class="mega-item mega-item--product">
-						<div class="mega-pthumb"><img src="${img}" alt=""></div>
+						<div class="mega-pthumb"><img src="${img}" alt="${name}" width="120" height="120" loading="lazy" decoding="async"></div>
 						<div class="mega-pmeta">
 							<span class="mega-pname">${name}</span>
 							${priceHtml}
@@ -1953,7 +1953,7 @@
 			return `
 			<div class="flash-card" data-product-href="${storeProductShowUrl(d.id)}" role="link" tabindex="0">
 				${discountPct > 0 ? `<span class="badge-disc" style="position:absolute;top:12px;inset-inline-end:12px;">-${discountPct}%</span>` : ''}
-				<img class="flash-img" src="${d.image_url}" alt="${d.name}">
+				<img class="flash-img" src="${d.image_url}" alt="${d.name}" width="240" height="200" loading="lazy" decoding="async">
 				<div class="flash-name">${d.name}</div>
 				${d.entity_name && d.entity_name !== d.name ? `<div class="flash-entity-chip">${d.entity_name}</div>` : ''}
 				<div class="flash-prices">
@@ -2136,7 +2136,7 @@
 		}
 		el.innerHTML = cart.map(i => `
     <div class="cart-item">
-      <img class="ci-img" src="${i.img}" alt="${i.name}">
+      <img class="ci-img" src="${i.img}" alt="${i.name}" width="68" height="68" loading="lazy" decoding="async">
       <div class="ci-info">
         <div class="ci-name">${i.name}</div>
         <div class="ci-price">${fmt(i.price)}</div>
@@ -2289,7 +2289,7 @@
 		const quickOld = defaultVariant.old_price ? Number(defaultVariant.old_price) : (p.old || null);
 
 		modalBody.innerHTML = `
-    <img src="${imgSrc}" style="border-radius:12px;width:100%;aspect-ratio:1;object-fit:contain;background:var(--bg-soft);padding:16px;" alt="${modalEsc(p.name)}">
+    <img src="${imgSrc}" style="border-radius:12px;width:100%;aspect-ratio:1;object-fit:contain;background:var(--bg-soft);padding:16px;" alt="${modalEsc(p.name)}" width="400" height="400" loading="lazy" decoding="async">
     <div style="display:flex;flex-direction:column;justify-content:flex-start;gap:12px;">
       <div style="font-size:.78rem;font-weight:700;color:var(--accent);line-height:1.4;">${crumb ? modalEsc(crumb) : modalEsc('—')}</div>
       ${unitLine}

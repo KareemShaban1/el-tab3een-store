@@ -15,6 +15,7 @@ class Kernel extends HttpKernel
      */
     protected $middleware = [
         \App\Http\Middleware\TrustProxies::class,
+        \App\Http\Middleware\ForceCanonicalHost::class,
         \Illuminate\Http\Middleware\HandleCors::class,
         \App\Http\Middleware\PreventRequestsDuringMaintenance::class,
         \Illuminate\Foundation\Http\Middleware\ValidatePostSize::class,
@@ -70,6 +71,7 @@ class Kernel extends HttpKernel
         'store.customer.auth' => \App\Http\Middleware\EnsureStoreCustomerAuthenticated::class,
         'storefront.locale' => \App\Http\Middleware\SetStorefrontLocale::class,
         'website.visit.log' => \App\Http\Middleware\LogWebsiteVisit::class,
+        'storefront.cache' => \App\Http\Middleware\StorefrontCacheHeaders::class,
         'AdminSidebarMenu' => \App\Http\Middleware\AdminSidebarMenu::class,
         'superadmin' => \App\Http\Middleware\Superadmin::class,
         'CheckUserLogin' => \App\Http\Middleware\CheckUserLogin::class,

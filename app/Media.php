@@ -40,7 +40,7 @@ class Media extends Model
     {
         $path = asset('/uploads/media/'.rawurlencode($this->file_name));
 
-        return $path;
+        return \App\Utils\StorefrontImageUtil::preferWebpUrl($path) ?: $path;
     }
 
     /**

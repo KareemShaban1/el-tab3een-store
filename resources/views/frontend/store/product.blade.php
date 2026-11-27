@@ -746,7 +746,7 @@ body.product-lightbox-open {
 			<button type="button" class="product-image-zoom" id="product-image-open"
 				aria-label="تكبير الصورة" @if($mainImage === '') disabled @endif>
 				<img src="{{ $mainImage }}" alt="{{ $productName }}" class="product-image"
-					id="product-main-image">
+					id="product-main-image" width="600" height="600" fetchpriority="high">
 			</button>
 			@if($galleryImages->count() > 1)
 			<div class="product-thumbs" id="product-thumbs">
@@ -755,7 +755,7 @@ body.product-lightbox-open {
 					class="product-thumb {{ $index === 0 ? 'is-active' : '' }}"
 					data-src="{{ $imageUrl }}"
 					aria-label="عرض الصورة {{ $index + 1 }}">
-					<img src="{{ $imageUrl }}" alt="">
+					<img src="{{ $imageUrl }}" alt="{{ $productName }}" width="80" height="80" loading="lazy">
 				</button>
 				@endforeach
 			</div>
@@ -771,7 +771,7 @@ body.product-lightbox-open {
 					{{ __('lang_v1.back_to_products') }}</a>
 				@endif
 			</div>
-			<h2 class="product-name">{{ $sfStr($product['name'] ?? '') }}</h2>
+			<h1 class="product-name">{{ $sfStr($product['name'] ?? '') }}</h1>
 			@if(empty($isServoProduct))
 			@include('frontend.store.partials.product_reviews', ['placement' => 'summary'])
 			@endif

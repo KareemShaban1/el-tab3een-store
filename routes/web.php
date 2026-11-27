@@ -97,8 +97,20 @@ include_once 'install_r.php';
 
 Route::middleware(['setData'])->group(function () {
     Route::get('/', [StorefrontController::class, 'welcome'])
-        ->middleware(['storefront.locale', 'website.visit.log'])
+        ->middleware(['storefront.locale', 'website.visit.log', 'storefront.cache'])
         ->name('welcome');
+
+    Route::get('/sitemap.xml', function () {
+        $path = public_path('sitemap.xml');
+        if (! is_file($path)) {
+            abort(404);
+        }
+
+        return response()->file($path, [
+            'Content-Type' => 'application/xml; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=3600',
+        ]);
+    })->middleware('storefront.cache')->name('store.sitemap');
 
     Auth::routes();
 
@@ -128,22 +140,25 @@ Route::middleware(['setData'])->group(function () {
             ->name('visit_logs.update');
 
         Route::middleware('website.visit.log')->group(function () {
-            Route::get('/', [StorefrontController::class, 'home'])->name('home');
-            Route::get('/products', [StorefrontController::class, 'products'])->name('products.index');
-            Route::get('/products/{id}', [StorefrontController::class, 'product'])->name('products.show');
-            Route::get('/categories', [StorefrontController::class, 'categories'])->name('categories.index');
-            Route::get('/flash-deals', [StorefrontController::class, 'flashDeals'])->name('flash_deals.index');
+            Route::middleware('storefront.cache')->group(function () {
+                Route::get('/', [StorefrontController::class, 'home'])->name('home');
+                Route::get('/products', [StorefrontController::class, 'products'])->name('products.index');
+                Route::get('/products/{id}', [StorefrontController::class, 'product'])->name('products.show');
+                Route::get('/categories', [StorefrontController::class, 'categories'])->name('categories.index');
+                Route::get('/flash-deals', [StorefrontController::class, 'flashDeals'])->name('flash_deals.index');
+                Route::get('/tab3een/products/{id}', [StorefrontController::class, 'tab3eenProduct'])
+                    ->whereNumber('id')
+                    ->name('tab3een.products.show');
+                Route::get('/pages/{slug}', [StorefrontController::class, 'page'])->name('pages.show');
+            });
+
             Route::post('/promo-codes/validate', [StorefrontController::class, 'validatePromoCode'])
                 ->middleware('throttle:30,1')
                 ->name('promo_codes.validate');
             Route::get('/tab3een/catalog', [StorefrontController::class, 'tab3eenCatalog'])
                 ->middleware('throttle:60,1')
                 ->name('tab3een.catalog');
-            Route::get('/tab3een/products/{id}', [StorefrontController::class, 'tab3eenProduct'])
-                ->whereNumber('id')
-                ->name('tab3een.products.show');
             Route::get('/search', [StorefrontController::class, 'search'])->name('search');
-            Route::get('/pages/{slug}', [StorefrontController::class, 'page'])->name('pages.show');
 
             Route::get('/register', [StoreCustomerAuthController::class, 'showRegister'])->name('auth.register.form');
             Route::get('/login', [StoreCustomerAuthController::class, 'showLogin'])->name('auth.login.form');

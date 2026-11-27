@@ -5,29 +5,29 @@
 	@php
 	$seoPageTitle = $title ?? 'El Tab3een Store';
 	$seoDesc = ! empty($metaDescription) ? e(strip_tags((string) $metaDescription)) : null;
-	$seoKeys = ! empty($metaKeywords) ? e(strip_tags((string) $metaKeywords)) : null;
 	$seoImage = ! empty($seoOgImage) ? e((string) $seoOgImage) : null;
 	$seoRobotsContent = ! empty($seoRobots) ? e(strip_tags((string) $seoRobots)) : null;
 	$seoCanonicalUrl = ! empty($seoCanonical) ? e((string) $seoCanonical) : e(url()->current());
+	$seoOgTypeValue = ! empty($seoOgType) ? e(strip_tags((string) $seoOgType)) : 'website';
 	@endphp
 	<title>{{ $seoPageTitle }}</title>
 	@if ($seoDesc)
 	<meta name="description" content="{{ $seoDesc }}">
 	@endif
-	@if ($seoKeys)
-	<meta name="keywords" content="{{ $seoKeys }}">
-	@endif
 	@if ($seoRobotsContent)
 	<meta name="robots" content="{{ $seoRobotsContent }}">
 	@endif
 	<link rel="canonical" href="{{ $seoCanonicalUrl }}">
-	<meta property="og:type" content="website">
+	<meta property="og:type" content="{{ $seoOgTypeValue }}">
+	<meta property="og:locale" content="ar_EG">
 	<meta property="og:title" content="{{ e(strip_tags((string) $seoPageTitle)) }}">
 	@if ($seoDesc)
 	<meta property="og:description" content="{{ $seoDesc }}">
 	@endif
 	@if ($seoImage)
 	<meta property="og:image" content="{{ $seoImage }}">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
 	@endif
 	<meta property="og:url" content="{{ $seoCanonicalUrl }}">
 	<meta name="twitter:card" content="{{ $seoImage ? 'summary_large_image' : 'summary' }}">
@@ -37,6 +37,9 @@
 	@endif
 	@if ($seoImage)
 	<meta name="twitter:image" content="{{ $seoImage }}">
+	@endif
+	@if (! empty($jsonLd) && is_array($jsonLd))
+	{!! \App\Utils\StorefrontStructuredData::scriptTags($jsonLd) !!}
 	@endif
 	@stack('meta')
 	<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">

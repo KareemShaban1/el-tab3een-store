@@ -97,6 +97,7 @@ class Product extends Model
     {
         if (! empty($this->image)) {
             $image_url = asset('/uploads/img/'.rawurlencode($this->image));
+            $image_url = \App\Utils\StorefrontImageUtil::preferWebpUrl($image_url) ?: $image_url;
         } else {
             $image_url = asset('/img/default.png');
         }
