@@ -799,22 +799,30 @@ class StorefrontController extends Controller
     {
         $business_id = self::resolveBusinessId($request);
         $location_id = $this->resolveLocationId($business_id, $request);
-        $limit = $request->expectsJson() ? 12 : 100;
+        // Prefer ?format=json so browser/CDN caches of the HTML page cannot satisfy home AJAX.
+        $wantsJson = $request->expectsJson()
+            || $request->query('format') === 'json';
+        $limit = $wantsJson ? 12 : 100;
         $payload = $this->buildFlashDealsPayload($business_id, $location_id, $limit);
 
-        if (! $request->expectsJson()) {
-            return view('frontend.store.flash_deals', [
-                'title' => 'عروض سريعة | El Tab3een Store',
-                'metaDescription' => 'تصفح كل عروض الفلاش السريعة المتاحة الآن في المتجر.',
-                'business_id' => $payload['business_id'],
-                'location_id' => $payload['location_id'],
-                'entity_name' => $payload['entity_name'],
-                'ends_at' => $payload['ends_at'],
-                'deals' => $payload['data'],
-            ]);
+        if (! $wantsJson) {
+            return response()
+                ->view('frontend.store.flash_deals', [
+                    'title' => 'عروض سريعة | El Tab3een Store',
+                    'metaDescription' => 'تصفح كل عروض الفلاش السريعة المتاحة الآن في المتجر.',
+                    'business_id' => $payload['business_id'],
+                    'location_id' => $payload['location_id'],
+                    'entity_name' => $payload['entity_name'],
+                    'ends_at' => $payload['ends_at'],
+                    'deals' => $payload['data'],
+                ])
+                ->header('Vary', 'Accept');
         }
 
-        return response()->json(array_merge(['success' => true], $payload));
+        return response()
+            ->json(array_merge(['success' => true], $payload))
+            ->header('Cache-Control', 'no-store')
+            ->header('Vary', 'Accept');
     }
 
     /**

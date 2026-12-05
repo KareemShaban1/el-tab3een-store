@@ -32,7 +32,7 @@ class StorefrontCacheHeaders
         }
 
         // JSON/XHR consumers share some storefront URLs (e.g. flash deals); never serve cached HTML to them.
-        if ($request->expectsJson()) {
+        if ($request->expectsJson() || $request->query('format') === 'json') {
             return $next($request);
         }
 
@@ -50,11 +50,17 @@ class StorefrontCacheHeaders
         if ($useHtmlCache) {
             $cached = Cache::get($cacheKey);
             if (is_array($cached) && isset($cached['body'])) {
-                return response($cached['body'], 200, [
+                $hitHeaders = [
                     'Content-Type' => $cached['content_type'] ?? 'text/html; charset=UTF-8',
                     'Cache-Control' => 'public, max-age=60, s-maxage=300, stale-while-revalidate=60',
                     'X-Storefront-Cache' => 'HIT',
-                ]);
+                ];
+                // Dual HTML/JSON routes must vary by Accept so browsers do not reuse HTML for AJAX.
+                if ($routeName === 'store.flash_deals.index') {
+                    $hitHeaders['Vary'] = 'Accept';
+                }
+
+                return response($cached['body'], 200, $hitHeaders);
             }
         }
 
@@ -76,6 +82,9 @@ class StorefrontCacheHeaders
             );
             $response->headers->remove('Pragma');
             $response->headers->remove('Expires');
+            if ($routeName === 'store.flash_deals.index') {
+                $response->headers->set('Vary', 'Accept');
+            }
         }
 
         if ($useHtmlCache && $isHtml) {

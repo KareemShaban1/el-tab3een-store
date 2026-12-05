@@ -625,7 +625,7 @@
 	const STORE_CATEGORIES_URL = "{{ route('store.categories.index') }}";
 	const STORE_PRODUCTS_URL = "{{ route('store.products.index') }}";
 	const STORE_WELCOME_URL = "{{ route('welcome') }}";
-	const STORE_FLASH_DEALS_URL = "{{ route('store.flash_deals.index') }}";
+	const STORE_FLASH_DEALS_URL = "{{ route('store.flash_deals.index', ['format' => 'json']) }}";
 	const STORE_TAB3EEN_CATALOG_URL = "{{ route('store.tab3een.catalog') }}";
 	const TAB3EEN_MSG = {
 		stock_exceeded: @json(__('storefront.catalog.stock_exceeded')),
@@ -2076,6 +2076,7 @@
 
 		try {
 			const res = await fetch(STORE_FLASH_DEALS_URL, {
+				cache: 'no-store',
 				headers: {
 					'Accept': 'application/json'
 				}
