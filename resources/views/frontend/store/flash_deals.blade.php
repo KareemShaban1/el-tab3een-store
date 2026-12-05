@@ -24,7 +24,7 @@ $id => [
 
 @section('content')
 <script>
-window.__SSR_FLASH_DEALS__ = @json($flashDeals - > values());
+window.__SSR_FLASH_DEALS__ = @json($flashDeals->values());
 window.__SSR_FLASH_META__ = @json($flashMeta);
 window.__SSR_FLASH_PRODUCTS__ = @json($flashProductsSeed);
 </script>
