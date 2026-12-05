@@ -122,8 +122,11 @@
 					<!-- <span class="flash-entity" id="flash-entity-name"></span> -->
 				</div>
 			</div>
+			<a href="{{ route('store.flash_deals.index') }}" class="flash-view-all" id="flash-view-all">عرض الكل ←</a>
 		</div>
-		<div class="flash-grid" id="dynamic-flash-grid"></div>
+		<div class="flash-scroll" role="region" aria-label="عروض سريعة">
+			<div class="flash-grid" id="dynamic-flash-grid" data-flash-layout="home"></div>
+		</div>
 	</div>
 </section>
 @endif

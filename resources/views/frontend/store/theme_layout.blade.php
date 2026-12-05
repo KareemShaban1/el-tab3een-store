@@ -253,9 +253,9 @@
 			</div>
 		</div>
 		<!-- <a href="{{ route('store.products.index') }}" class="mm-item">📦 كل المنتجات <span>›</span></a> -->
-		<!-- <a href="{{ route('store.flash_deals.index') }}" class="mm-item"
-			style="color:var(--accent);font-weight:700;">🔥 العروض
-			<span>›</span></a> -->
+		<a href="{{ route('store.flash_deals.index') }}" class="mm-item"
+			style="color:var(--accent);font-weight:700;">⚡ العروض السريعة
+			<span>›</span></a>
 	</div>
 
 	<main class="page-wrap">
@@ -1931,8 +1931,13 @@
 	function renderDynamicFlashDeals(deals, meta = {}) {
 		const grid = $('dynamic-flash-grid');
 		if (!grid) return;
+		const viewAll = $('flash-view-all');
+		const layout = grid.dataset.flashLayout || 'home';
+
+		grid.classList.remove('flash-grid--single', 'flash-grid--multi', 'flash-grid--scroll', 'flash-grid--page');
+
 		if (!deals.length) {
-			grid.classList.remove('flash-grid--single', 'flash-grid--multi');
+			if (viewAll && layout === 'home') viewAll.style.display = 'none';
 			grid.innerHTML = `<div class="flash-card"><div class="flash-name">لا توجد عروض حالياً</div></div>`;
 			return;
 		}
@@ -1944,9 +1949,20 @@
 			entityEl.style.display = entityName ? '' : 'none';
 		}
 
-		const items = deals.slice(0, 4);
-		grid.classList.toggle('flash-grid--single', items.length === 1);
-		grid.classList.toggle('flash-grid--multi', items.length > 1);
+		const items = deals;
+		if (layout === 'page') {
+			grid.classList.add('flash-grid--page');
+		} else if (items.length === 1) {
+			grid.classList.add('flash-grid--single');
+		} else if (items.length > 2) {
+			grid.classList.add('flash-grid--scroll');
+		} else {
+			grid.classList.add('flash-grid--multi');
+		}
+
+		if (viewAll && layout === 'home') {
+			viewAll.style.display = '';
+		}
 
 		grid.innerHTML = items.map((d, idx) => {
 			const timerId = `flash-card-timer-${d.discount_id || 'x'}-${d.variation_id || d.id}-${idx}`;
@@ -2033,6 +2049,31 @@
 	}
 
 	async function loadDynamicFlashDeals() {
+		const grid = $('dynamic-flash-grid');
+		if (!grid) return;
+
+		const applyDeals = (deals, meta = {}) => {
+			(deals || []).forEach(d => {
+				PRODUCTS[d.id] = {
+					name: d.name,
+					brand: d.brand || '',
+					price: Number(d.price || 0),
+					old: d.old_price ? Number(d.old_price) : null,
+					img: d.image_url,
+					variation_id: d.variation_id
+				};
+			});
+			renderDynamicFlashDeals(deals || [], meta);
+		};
+
+		if (Array.isArray(window.__SSR_FLASH_DEALS__)) {
+			if (window.__SSR_FLASH_PRODUCTS__ && typeof window.__SSR_FLASH_PRODUCTS__ === 'object') {
+				Object.assign(PRODUCTS, window.__SSR_FLASH_PRODUCTS__);
+			}
+			applyDeals(window.__SSR_FLASH_DEALS__, window.__SSR_FLASH_META__ || {});
+			return;
+		}
+
 		try {
 			const res = await fetch(STORE_FLASH_DEALS_URL, {
 				headers: {
@@ -2041,21 +2082,7 @@
 			});
 			const data = await res.json();
 			if (data.success) {
-				(data.data || []).forEach(d => {
-					PRODUCTS[d.id] = {
-						name: d.name,
-						brand: d.brand || '',
-						price: Number(d.price || 0),
-						old: d.old_price ? Number(d
-							.old_price
-						) : null,
-						img: d.image_url,
-						// stars: '⭐⭐⭐⭐⭐',
-						// reviews: 'عرض',
-						variation_id: d.variation_id
-					};
-				});
-				renderDynamicFlashDeals(data.data || [], {
+				applyDeals(data.data || [], {
 					entity_name: data.entity_name || '',
 					ends_at: data.ends_at || ''
 				});

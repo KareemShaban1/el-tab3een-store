@@ -31,6 +31,11 @@ class StorefrontCacheHeaders
             return $next($request);
         }
 
+        // JSON/XHR consumers share some storefront URLs (e.g. flash deals); never serve cached HTML to them.
+        if ($request->expectsJson()) {
+            return $next($request);
+        }
+
         $routeName = optional($request->route())->getName();
         if (! is_string($routeName) || ! in_array($routeName, self::CACHEABLE_ROUTES, true)) {
             return $next($request);

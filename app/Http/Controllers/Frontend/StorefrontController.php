@@ -799,6 +799,29 @@ class StorefrontController extends Controller
     {
         $business_id = self::resolveBusinessId($request);
         $location_id = $this->resolveLocationId($business_id, $request);
+        $limit = $request->expectsJson() ? 12 : 100;
+        $payload = $this->buildFlashDealsPayload($business_id, $location_id, $limit);
+
+        if (! $request->expectsJson()) {
+            return view('frontend.store.flash_deals', [
+                'title' => 'عروض سريعة | El Tab3een Store',
+                'metaDescription' => 'تصفح كل عروض الفلاش السريعة المتاحة الآن في المتجر.',
+                'business_id' => $payload['business_id'],
+                'location_id' => $payload['location_id'],
+                'entity_name' => $payload['entity_name'],
+                'ends_at' => $payload['ends_at'],
+                'deals' => $payload['data'],
+            ]);
+        }
+
+        return response()->json(array_merge(['success' => true], $payload));
+    }
+
+    /**
+     * Build storefront flash-deal cards for home (JSON) and the all-deals page.
+     */
+    private function buildFlashDealsPayload(int $business_id, ?int $location_id, int $limit = 12): array
+    {
         $resolver = app(\App\Services\Pricing\DiscountResolverService::class);
 
         $business_location_ids = BusinessLocation::where('business_id', $business_id)
@@ -838,7 +861,7 @@ class StorefrontController extends Controller
                 if (! empty($discount->brand_id)) {
                     $q->where('brand_id', $discount->brand_id);
                 }
-                $variationCandidates = Variation::whereIn('product_id', $q->pluck('id'))->with('product')->limit(20)->get();
+                $variationCandidates = Variation::whereIn('product_id', $q->pluck('id'))->with('product')->limit(40)->get();
             } else {
                 // Store-wide flash (no product/category/brand): show in-stock catalog items.
                 $variationCandidates = Variation::query()
@@ -853,7 +876,7 @@ class StorefrontController extends Controller
                             ->where('qty_available', '>', 0);
                     })
                     ->with('product.brand')
-                    ->limit(20)
+                    ->limit(40)
                     ->get();
             }
 
@@ -918,7 +941,7 @@ class StorefrontController extends Controller
                     'is_flash' => true,
                 ]);
 
-                if ($deals->count() >= 12) {
+                if ($deals->count() >= $limit) {
                     break 2;
                 }
             }
@@ -926,8 +949,7 @@ class StorefrontController extends Controller
 
         $entityLabel = $sectionEntityNames->filter()->unique()->values();
 
-        return response()->json([
-            'success' => true,
+        return [
             'business_id' => $business_id,
             'location_id' => $location_id,
             'entity_name' => $entityLabel->count() === 1
@@ -935,7 +957,7 @@ class StorefrontController extends Controller
                 : ($entityLabel->take(2)->implode('، ').($entityLabel->count() > 2 ? '…' : '')),
             'ends_at' => $sectionEndsAt,
             'data' => $deals->values(),
-        ]);
+        ];
     }
 
     /**

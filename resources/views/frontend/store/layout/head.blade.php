@@ -2222,6 +2222,43 @@
 		font-weight: 800
 	}
 
+	.flash-view-all {
+		color: #fff;
+		font-weight: 700;
+		font-size: .875rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		transition: var(--t);
+		white-space: nowrap;
+		opacity: .92;
+	}
+
+	.flash-view-all:hover {
+		gap: 9px;
+		opacity: 1;
+		color: var(--accent);
+	}
+
+	.flash-scroll {
+		overflow-x: auto;
+		overflow-y: hidden;
+		-webkit-overflow-scrolling: touch;
+		scrollbar-width: thin;
+		scrollbar-color: rgba(255, 255, 255, .35) transparent;
+		padding-bottom: 6px;
+		margin-inline: 0;
+	}
+
+	.flash-scroll::-webkit-scrollbar {
+		height: 6px;
+	}
+
+	.flash-scroll::-webkit-scrollbar-thumb {
+		background: rgba(255, 255, 255, .35);
+		border-radius: 999px;
+	}
+
 	.flash-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2229,11 +2266,36 @@
 	}
 
 	.flash-grid.flash-grid--single {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 420px);
+		justify-content: center;
 	}
 
 	.flash-grid.flash-grid--multi {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.flash-grid.flash-grid--scroll {
+		display: flex;
+		flex-wrap: nowrap;
+		gap: 16px;
+		width: max-content;
+		min-width: 100%;
+	}
+
+	.flash-grid.flash-grid--scroll .flash-card {
+		flex: 0 0 auto;
+		width: min(280px, 78vw);
+	}
+
+	.flash-grid.flash-grid--page {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 18px;
+		width: 100%;
+	}
+
+	.flash-deals-page {
+		min-height: 50vh;
 	}
 
 	.flash-card {
@@ -3422,7 +3484,16 @@
 		}
 
 		.flash-grid.flash-grid--single {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 360px);
+			justify-content: center;
+		}
+
+		.flash-grid.flash-grid--page {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.flash-grid.flash-grid--scroll .flash-card {
+			width: min(260px, 70vw);
 		}
 
 		.hero-title {
@@ -3566,20 +3637,25 @@
 		}
 
 		.flash-head {
-			flex-direction: column;
-			align-items: stretch;
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
 			gap: 12px;
 			margin-bottom: 16px;
 		}
 
 		.flash-title {
 			font-size: 1.2rem;
-			justify-content: center;
+			justify-content: flex-start;
 		}
 
 		.flash-title-text {
-			align-items: center;
-			text-align: center;
+			align-items: flex-start;
+			text-align: start;
+		}
+
+		.flash-view-all {
+			font-size: .8rem;
 		}
 
 		.flash-entity {
@@ -3598,6 +3674,15 @@
 
 		.flash-grid.flash-grid--single {
 			grid-template-columns: 1fr;
+		}
+
+		.flash-grid.flash-grid--page {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 10px;
+		}
+
+		.flash-grid.flash-grid--scroll .flash-card {
+			width: min(240px, 72vw);
 		}
 
 		.flash-card-timer .t-block {
